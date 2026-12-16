@@ -1,0 +1,6 @@
+{
+  "machine": "arm64",
+  "processor": "arm",
+  "cpu_fps": 12047,
+  "mps_fps": 1279
+}
