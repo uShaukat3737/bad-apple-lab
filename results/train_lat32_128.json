@@ -1,0 +1,22 @@
+{
+  "run": "lat32_128",
+  "frames": 3889,
+  "latent": 32,
+  "up": [
+    32,
+    32,
+    16,
+    8,
+    1
+  ],
+  "grid": 0,
+  "width": 128,
+  "height": 96,
+  "device": "mps",
+  "epochs": 2000,
+  "train_seconds": 1647.0,
+  "decoder_params": 77497,
+  "latent_values": 124448,
+  "fp32_mean_iou": 0.9763,
+  "fp32_pixel_accuracy": 0.9919
+}

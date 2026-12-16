@@ -13,6 +13,10 @@ class CodecShapes(unittest.TestCase):
         self.assertEqual(grid(index).shape, (2, 48, 64))
         self.assertEqual(grid.latents.embedding_dim, 2 * 3 * 4)
 
+    def test_an_extra_upsampling_stage_decodes_to_96x128(self) -> None:
+        codec = Codec(3, 32, (32, 16, 8, 8, 1), height=96, width=128)
+        self.assertEqual(codec(torch.tensor([1])).shape, (1, 96, 128))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 LATENT = 16
-SEED_CH, SEED_H, SEED_W = 32, 6, 8  # 6x8 seed, upsampled x8 to 48x64
+HEIGHT, WIDTH = 48, 64  # default frame size; each ConvTranspose stage doubles the seed up to this
 UP_CHANNELS = (32, 16, 8, 1)
 KERNEL, STRIDE, PADDING = 4, 2, 1
 GRID_H, GRID_W = 3, 4  # grid latents: a 3x4 map per frame, upsampled x16 to 48x64
@@ -25,15 +25,16 @@ def _upsampler(channels: tuple[int, ...]) -> nn.Sequential:
 
 
 class Decoder(nn.Module):
-    def __init__(self, latent: int = LATENT, up: tuple[int, ...] = UP_CHANNELS) -> None:
+    def __init__(self, latent: int = LATENT, up: tuple[int, ...] = UP_CHANNELS, height: int = HEIGHT, width: int = WIDTH) -> None:
         super().__init__()
-        self.seed_ch = up[0]
-        self.fc = nn.Linear(latent, up[0] * SEED_H * SEED_W)
+        stages = len(up) - 1
+        self.seed = (up[0], height >> stages, width >> stages)
+        self.fc = nn.Linear(latent, up[0] * self.seed[1] * self.seed[2])
         self.up = _upsampler(up)
 
     def forward(self, z: torch.Tensor) -> torch.Tensor:
-        """Returns logits of shape (batch, 48, 64); sigmoid > 0.5 means silhouette."""
-        seed = torch.relu(self.fc(z)).view(-1, self.seed_ch, SEED_H, SEED_W)
+        """Returns logits of shape (batch, height, width); sigmoid > 0.5 means silhouette."""
+        seed = torch.relu(self.fc(z)).view(-1, *self.seed)
         return self.up(seed).squeeze(1)
 
 
@@ -50,11 +51,14 @@ class GridDecoder(nn.Module):
 
 
 class Codec(nn.Module):
-    def __init__(self, frames: int, latent: int = LATENT, up: tuple[int, ...] = UP_CHANNELS, grid: int = 0) -> None:
+    def __init__(
+        self, frames: int, latent: int = LATENT, up: tuple[int, ...] = UP_CHANNELS, grid: int = 0,
+        height: int = HEIGHT, width: int = WIDTH,
+    ) -> None:
         super().__init__()
         self.latents = nn.Embedding(frames, grid * GRID_H * GRID_W if grid else latent)
         nn.init.normal_(self.latents.weight, std=0.01)
-        self.decoder: nn.Module = GridDecoder(grid, up) if grid else Decoder(latent, up)
+        self.decoder: nn.Module = GridDecoder(grid, up) if grid else Decoder(latent, up, height, width)
 
     def forward(self, index: torch.Tensor) -> torch.Tensor:
         return self.decoder(self.latents(index))

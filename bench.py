@@ -22,7 +22,7 @@ def load(run: str) -> Codec:
     """The int8 model exactly as the browser gets it."""
     header, tensors = unpack(Path(f"artifacts/{run}.bin").read_bytes())
     axes = {t["name"]: t["axis"] for t in header["tensors"]}
-    codec = Codec(header["frames"], header["latent"], tuple(header["up"]), header.get("grid", 0))
+    codec = Codec(header["frames"], header["latent"], tuple(header["up"]), header.get("grid", 0), header["height"], header["width"])
     codec.load_state_dict({name: torch.from_numpy(dequantize(q, s, axes[name]).copy()) for name, (q, s) in tensors.items()})
     return codec.eval()
 

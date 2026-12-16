@@ -20,6 +20,9 @@ class Binarize(unittest.TestCase):
         self.assertEqual(out[:, :32].min(), 1)
         self.assertEqual(out[:, 32:].max(), 0)
 
+    def test_custom_output_size(self) -> None:
+        self.assertEqual(binarize(np.zeros((720, 960), np.uint8), (128, 96)).shape, (96, 128))
+
 
 if __name__ == "__main__":
     unittest.main()

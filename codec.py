@@ -76,10 +76,15 @@ if __name__ == "__main__":
     import json
     from pathlib import Path
 
-    clip = np.load("data/frames.npy")
+    import sys
+
+    from extract import frames_path
+
+    size = sys.argv[1] if len(sys.argv) > 1 else "64x48"
+    clip = np.load(frames_path(*(int(v) for v in size.split("x"))))
     blob = encode(clip)
     assert np.array_equal(decode(blob), clip), "baseline must be lossless"
-    result = {"frames": int(clip.shape[0]), "raw_bits_bytes": int(clip.size // 8), "rle_zlib_bytes": len(blob)}
+    result = {"size": size, "frames": int(clip.shape[0]), "raw_bits_bytes": int(clip.size // 8), "rle_zlib_bytes": len(blob)}
     Path("results").mkdir(exist_ok=True)
-    Path("results/baseline.json").write_text(json.dumps(result, indent=2) + "\n")
+    Path(f"results/baseline_{size}.json" if size != "64x48" else "results/baseline.json").write_text(json.dumps(result, indent=2) + "\n")
     print(result)

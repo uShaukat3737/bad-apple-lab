@@ -15,8 +15,8 @@ import numpy as np
 import torch
 
 from metrics import mean_iou
-from model import GRID_H, GRID_W, KERNEL, PADDING, SEED_H, SEED_W, STRIDE, Codec
-from train import load_codec
+from model import GRID_H, GRID_W, KERNEL, PADDING, STRIDE, Codec
+from train import load_clip, load_codec
 from quantize import dequantize, quantize
 
 MAGIC = b"BAPL"
@@ -73,8 +73,8 @@ def load_quantized(codec: Codec, quantized: list[tuple]) -> Codec:
 
 
 def main(run: str) -> None:
-    clip = np.load("data/frames.npy")
     codec, config = load_codec(run)
+    clip = load_clip(config)
     fp32_bytes = sum(t.numel() * 4 for t in codec.state_dict().values())
     quantized = quantize_state(codec)
     load_quantized(codec, quantized)
@@ -84,8 +84,8 @@ def main(run: str) -> None:
     pred = (logits > 0).to(torch.uint8).numpy()
     header = {
         "version": 1, "fps": FPS, "frames": len(clip), "latent": config["latent"], "grid": config.get("grid", 0),
-        "seed": [config["grid"], GRID_H, GRID_W] if config.get("grid") else [config["up"][0], SEED_H, SEED_W],
-        "up": config["up"], "kernel": KERNEL, "stride": STRIDE, "padding": PADDING, "height": 48, "width": 64,
+        "seed": [config["grid"], GRID_H, GRID_W] if config["grid"] else list(codec.decoder.seed),
+        "up": config["up"], "kernel": KERNEL, "stride": STRIDE, "padding": PADDING, "height": config["height"], "width": config["width"],
     }
     blob = pack(header, quantized)
     Path(f"artifacts/{run}.bin").write_bytes(blob)

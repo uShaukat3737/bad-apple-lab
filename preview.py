@@ -8,6 +8,7 @@ import numpy as np
 import torch
 
 from bench import load
+from train import load_clip, load_config
 
 SAMPLES = (60, 400, 800, 1200, 1700, 2200, 2700, 3300)
 SCALE = 4
@@ -15,7 +16,7 @@ GAP = 4
 
 
 def main(run: str) -> None:
-    clip = np.load("data/frames.npy")
+    clip = load_clip(load_config(run))
     with torch.no_grad():
         decoded = (load(run)(torch.tensor(SAMPLES)) > 0).to(torch.uint8).numpy()
 
