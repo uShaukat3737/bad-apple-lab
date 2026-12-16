@@ -16,6 +16,9 @@ This repo holds the training and measurement side. The browser player lives on m
 - **int8 export:** symmetric per-channel int8 for weights and latents, per-tensor for biases. The browser file
   is `b"BAPL"`, a JSON header and the int8 tensors (format in `export.py`). Test vectors (decoded logits for a
   few frames) let the JavaScript port prove it matches PyTorch.
+- **Polarity:** Bad Apple swaps between dark figures on white and white figures on black. The header lists the
+  frame ranges with a dark background (judged from the frame's border, with a 25%/75% band so borderline frames
+  don't flicker), so a player can always draw the character as the lit part.
 - **Baseline:** a lossless XOR-with-previous-frame + run-length + zlib codec, so the network has an honest
   number to beat.
 
@@ -34,7 +37,7 @@ after thresholding the output.
 | Training time (M1, MPS, 2,000 epochs) | 1,647 s |
 | fp32 IoU / pixel accuracy | 0.9763 / 0.9919 |
 | fp32 size | 807,780 B |
-| **int8 file** | **205,897 B** |
+| **int8 file** | **206,177 B** |
 | **int8 IoU** | **0.9731** |
 | Lossless XOR+RLE+zlib baseline | 729,747 B |
 | Decode speed, M1 CPU (batch 1) | 3,351 fps |

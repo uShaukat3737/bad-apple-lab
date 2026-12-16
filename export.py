@@ -62,6 +62,25 @@ def channel_axis(name: str) -> int | None:
     return None if name.endswith("bias") else 1
 
 
+FLIP_TO_DARK, FLIP_TO_LIGHT = 0.75, 0.25  # border share of dark pixels; the gap stops flicker on borderline frames
+
+
+def dark_background_ranges(clip: np.ndarray) -> list[list[int]]:
+    """[start, end) frame ranges whose background is dark (1). The player inverts those so the character is always lit."""
+    border = np.concatenate([clip[:, 0, :], clip[:, -1, :], clip[:, :, 0], clip[:, :, -1]], axis=1).mean(axis=1)
+    ranges: list[list[int]] = []
+    dark = bool(len(border)) and border[0] > 0.5
+    for i, share in enumerate(border):
+        dark = share > FLIP_TO_LIGHT if dark else share > FLIP_TO_DARK
+        if not dark:
+            continue
+        if ranges and ranges[-1][1] == i:
+            ranges[-1][1] = i + 1
+        else:
+            ranges.append([i, i + 1])
+    return ranges
+
+
 def quantize_state(codec: Codec) -> list[tuple]:
     state = {name: t.detach().cpu().numpy() for name, t in codec.state_dict().items()}
     return [(name, *quantize(values, channel_axis(name)), channel_axis(name)) for name, values in state.items()]
@@ -85,6 +104,7 @@ def main(run: str) -> None:
     header = {
         "version": 1, "fps": FPS, "frames": len(clip), "latent": config["latent"], "grid": config.get("grid", 0),
         "seed": [config["grid"], GRID_H, GRID_W] if config["grid"] else list(codec.decoder.seed),
+        "dark_ranges": dark_background_ranges(clip),
         "up": config["up"], "kernel": KERNEL, "stride": STRIDE, "padding": PADDING, "height": config["height"], "width": config["width"],
     }
     blob = pack(header, quantized)
