@@ -1,0 +1,9 @@
+{
+  "device": "mps",
+  "epochs": 1500,
+  "train_seconds": 287.0,
+  "decoder_params": 36505,
+  "latent_values": 62224,
+  "fp32_mean_iou": 0.9565,
+  "fp32_pixel_accuracy": 0.9855
+}

@@ -1,0 +1,6 @@
+{
+  "run": "lat32",
+  "fp32_bytes": 742116,
+  "int8_file_bytes": 188573,
+  "int8_mean_iou": 0.9781
+}

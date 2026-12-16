@@ -1,0 +1,19 @@
+{
+  "run": "grid2",
+  "frames": 3889,
+  "latent": 24,
+  "up": [
+    64,
+    32,
+    16,
+    1
+  ],
+  "grid": 2,
+  "device": "mps",
+  "epochs": 2000,
+  "train_seconds": 746.8,
+  "decoder_params": 43377,
+  "latent_values": 93336,
+  "fp32_mean_iou": 0.9544,
+  "fp32_pixel_accuracy": 0.9829
+}

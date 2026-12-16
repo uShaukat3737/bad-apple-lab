@@ -1,0 +1,23 @@
+epoch     0  loss 0.6963  iou 0.5360
+epoch   100  loss 0.0664  iou 0.9094
+epoch   200  loss 0.0659  iou 0.9239
+epoch   300  loss 0.0658  iou 0.9295
+epoch   400  loss 0.0614  iou 0.9357
+epoch   500  loss 0.0506  iou 0.9356
+epoch   600  loss 0.0545  iou 0.9397
+epoch   700  loss 0.0637  iou 0.9446
+epoch   800  loss 0.0448  iou 0.9464
+epoch   900  loss 0.0534  iou 0.9471
+epoch  1000  loss 0.0404  iou 0.9492
+epoch  1100  loss 0.0408  iou 0.9505
+epoch  1200  loss 0.0396  iou 0.9512
+epoch  1300  loss 0.0428  iou 0.9524
+epoch  1400  loss 0.0397  iou 0.9527
+epoch  1500  loss 0.0532  iou 0.9532
+epoch  1600  loss 0.0252  iou 0.9538
+epoch  1700  loss 0.0321  iou 0.9540
+epoch  1800  loss 0.0492  iou 0.9543
+epoch  1900  loss 0.0423  iou 0.9543
+epoch  1999  loss 0.0403  iou 0.9544
+{'run': 'grid2', 'frames': 3889, 'latent': 24, 'up': [64, 32, 16, 1], 'grid': 2, 'device': 'mps', 'epochs': 2000, 'train_seconds': 746.8, 'decoder_params': 43377, 'latent_values': 93336, 'fp32_mean_iou': 0.9544, 'fp32_pixel_accuracy': 0.9829}
+{'run': 'grid2', 'fp32_bytes': 546852, 'int8_file_bytes': 140805, 'int8_mean_iou': 0.9411}

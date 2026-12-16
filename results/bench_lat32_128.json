@@ -1,0 +1,7 @@
+{
+  "run": "lat32_128",
+  "machine": "arm64",
+  "processor": "arm",
+  "cpu_fps": 3351,
+  "mps_fps": 494
+}
