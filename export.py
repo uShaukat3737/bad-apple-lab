@@ -1,9 +1,10 @@
 """Quantizes the trained codec to int8 and writes the browser model file.
 
 File layout (little-endian): b"BAPL" | uint32 header length | UTF-8 JSON header | padding to 4 bytes |
-int8 tensors back to back, in header order. Each header tensor entry has name, shape, scale, offset.
+int8 tensors back to back, in header order. Each header tensor entry has name, shape, offset, scale and axis:
+axis null means one float scale; otherwise `scale` is a list with one entry per slice along `axis`.
 
-Usage: python export.py   (reads artifacts/model.pt, writes artifacts/badapple.bin + test vectors)
+Usage: python export.py [run]   (reads artifacts/<run>.pt, writes artifacts/<run>.bin + test vectors)
 """
 
 import json
@@ -14,7 +15,8 @@ import numpy as np
 import torch
 
 from metrics import mean_iou
-from model import KERNEL, LATENT, PADDING, SEED_CH, SEED_H, SEED_W, STRIDE, UP_CHANNELS, Codec
+from model import GRID_H, GRID_W, KERNEL, PADDING, SEED_H, SEED_W, STRIDE, Codec
+from train import load_codec
 from quantize import dequantize, quantize
 
 MAGIC = b"BAPL"
@@ -24,14 +26,17 @@ FPS = 12
 VECTOR_FRAMES = (0, 1000, 2500)
 
 
-def pack(header: dict, tensors: list[tuple[str, np.ndarray, float]]) -> bytes:
+def pack(header: dict, tensors: list[tuple]) -> bytes:
+    """`tensors` holds (name, int8 values, scale) or (name, int8 values, scales, axis) tuples."""
     entries, offset = [], 0
-    for name, values, scale in tensors:
-        entries.append({"name": name, "shape": list(values.shape), "scale": scale, "offset": offset})
+    for name, values, scale, *rest in tensors:
+        axis = rest[0] if rest else None
+        scale = float(scale) if axis is None else [float(v) for v in scale]
+        entries.append({"name": name, "shape": list(values.shape), "scale": scale, "axis": axis, "offset": offset})
         offset += values.size
     meta = json.dumps({**header, "tensors": entries}).encode()
     meta += b" " * (-(len(MAGIC) + LENGTH.size + len(meta)) % ALIGN)
-    body = b"".join(values.astype(np.int8).tobytes() for _, values, _ in tensors)
+    body = b"".join(values.astype(np.int8).tobytes() for _, values, *_ in tensors)
     return MAGIC + LENGTH.pack(len(meta)) + meta + body
 
 
@@ -49,30 +54,49 @@ def unpack(blob: bytes) -> tuple[dict, dict[str, tuple[np.ndarray, float]]]:
     return header, tensors
 
 
-def main() -> None:
+def channel_axis(name: str) -> int | None:
+    """One scale per latent dim, per Linear input and per ConvTranspose output (all axis 1); biases share one.
+
+    Per-output scales on the Linear layer were measured at +0.0015 IoU for ~30KB of extra scales: not worth it.
+    """
+    return None if name.endswith("bias") else 1
+
+
+def quantize_state(codec: Codec) -> list[tuple]:
+    state = {name: t.detach().cpu().numpy() for name, t in codec.state_dict().items()}
+    return [(name, *quantize(values, channel_axis(name)), channel_axis(name)) for name, values in state.items()]
+
+
+def load_quantized(codec: Codec, quantized: list[tuple]) -> Codec:
+    codec.load_state_dict({name: torch.from_numpy(dequantize(q, s, axis)) for name, q, s, axis in quantized})
+    return codec
+
+
+def main(run: str) -> None:
     clip = np.load("data/frames.npy")
-    codec = Codec(len(clip))
-    codec.load_state_dict(torch.load("artifacts/model.pt", map_location="cpu"))
-    state = {name: t.detach().numpy() for name, t in codec.state_dict().items()}
-    quantized = [(name, *quantize(values)) for name, values in state.items()]
-    codec.load_state_dict({name: torch.from_numpy(dequantize(q, s)) for name, q, s in quantized})
+    codec, config = load_codec(run)
+    fp32_bytes = sum(t.numel() * 4 for t in codec.state_dict().values())
+    quantized = quantize_state(codec)
+    load_quantized(codec, quantized)
 
     with torch.no_grad():
         logits = codec(torch.arange(len(clip)))
     pred = (logits > 0).to(torch.uint8).numpy()
     header = {
-        "version": 1, "fps": FPS, "frames": len(clip), "latent": LATENT, "seed": [SEED_CH, SEED_H, SEED_W],
-        "up": list(UP_CHANNELS), "kernel": KERNEL, "stride": STRIDE, "padding": PADDING, "height": 48, "width": 64,
+        "version": 1, "fps": FPS, "frames": len(clip), "latent": config["latent"], "grid": config.get("grid", 0),
+        "seed": [config["grid"], GRID_H, GRID_W] if config.get("grid") else [config["up"][0], SEED_H, SEED_W],
+        "up": config["up"], "kernel": KERNEL, "stride": STRIDE, "padding": PADDING, "height": 48, "width": 64,
     }
     blob = pack(header, quantized)
-    Path("artifacts/badapple.bin").write_bytes(blob)
+    Path(f"artifacts/{run}.bin").write_bytes(blob)
     vectors = [{"index": i, "logits": np.round(logits[i].numpy().ravel(), 5).tolist()} for i in VECTOR_FRAMES]
-    Path("artifacts/test_vectors.json").write_text(json.dumps(vectors))
-    fp32_bytes = sum(v.size * 4 for v in state.values())
-    result = {"fp32_bytes": fp32_bytes, "int8_file_bytes": len(blob), "int8_mean_iou": round(mean_iou(pred, clip), 4)}
-    Path("results/quantize.json").write_text(json.dumps(result, indent=2) + "\n")
+    Path(f"artifacts/{run}_test_vectors.json").write_text(json.dumps(vectors))
+    result = {"run": run, "fp32_bytes": fp32_bytes, "int8_file_bytes": len(blob), "int8_mean_iou": round(mean_iou(pred, clip), 4)}
+    Path(f"results/quantize_{run}.json").write_text(json.dumps(result, indent=2) + "\n")
     print(result)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    main(sys.argv[1] if len(sys.argv) > 1 else "base")

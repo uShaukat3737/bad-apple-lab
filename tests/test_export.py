@@ -22,6 +22,15 @@ class ModelFile(unittest.TestCase):
         self.assertEqual(tensors["a"][1], 0.5)
         np.testing.assert_array_equal(tensors["b"][0], b)
 
+    def test_per_channel_scales_and_axis_round_trip(self) -> None:
+        w = np.ones((2, 3), np.int8)
+        blob = pack({}, [("w", w, np.array([0.5, 0.25, 2.0], np.float32), 1)])
+        _, tensors = unpack(blob)
+        values, scale = tensors["w"]
+        np.testing.assert_allclose(scale, [0.5, 0.25, 2.0])
+        header, _ = unpack(blob)
+        self.assertEqual(header["tensors"][0]["axis"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

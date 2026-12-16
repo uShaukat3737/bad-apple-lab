@@ -1,0 +1,6 @@
+{
+  "run": "base",
+  "fp32_bytes": 394916,
+  "int8_file_bytes": 101053,
+  "int8_mean_iou": 0.9511
+}

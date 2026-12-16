@@ -1,0 +1,6 @@
+{
+  "run": "grid2",
+  "fp32_bytes": 546852,
+  "int8_file_bytes": 140805,
+  "int8_mean_iou": 0.9411
+}

@@ -17,6 +17,17 @@ class Int8Quantization(unittest.TestCase):
         self.assertEqual(q.dtype, np.int8)
         self.assertLessEqual(np.abs(dequantize(q, scale) - x).max(), scale / 2 + 1e-6)
 
+    def test_per_channel_scales_follow_the_axis_and_survive_a_dead_channel(self) -> None:
+        x = np.random.default_rng(2).normal(size=(8, 5)).astype(np.float32)
+        x[:, 3] = 0.0
+        x[:, 0] *= 50
+        q, scales = quantize(x, axis=1)
+        self.assertEqual(scales.shape, (5,))
+        self.assertTrue((scales > 0).all())
+        err = np.abs(dequantize(q, scales, axis=1) - x)
+        self.assertTrue((err <= scales / 2 + 1e-6).all())
+        self.assertLess(scales[1], scales[0])
+
 
 if __name__ == "__main__":
     unittest.main()

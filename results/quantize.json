@@ -1,5 +1,0 @@
-{
-  "fp32_bytes": 394916,
-  "int8_file_bytes": 99797,
-  "int8_mean_iou": 0.9314
-}

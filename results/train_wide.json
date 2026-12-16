@@ -1,0 +1,19 @@
+{
+  "run": "wide",
+  "frames": 3889,
+  "latent": 16,
+  "up": [
+    64,
+    32,
+    16,
+    1
+  ],
+  "grid": 0,
+  "device": "mps",
+  "epochs": 2000,
+  "train_seconds": 677.8,
+  "decoder_params": 93489,
+  "latent_values": 62224,
+  "fp32_mean_iou": 0.9767,
+  "fp32_pixel_accuracy": 0.9917
+}

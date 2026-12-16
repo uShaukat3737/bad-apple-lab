@@ -1,6 +1,6 @@
 """Decode speed of the int8 model on this machine, one frame at a time like a real player.
 
-Usage: python bench.py
+Usage: python bench.py [run]
 """
 
 import json
@@ -18,10 +18,12 @@ from quantize import dequantize
 WARMUP = 50
 
 
-def load() -> Codec:
-    header, tensors = unpack(Path("artifacts/badapple.bin").read_bytes())
-    codec = Codec(header["frames"])
-    codec.load_state_dict({name: torch.from_numpy(dequantize(q, s).copy()) for name, (q, s) in tensors.items()})
+def load(run: str) -> Codec:
+    """The int8 model exactly as the browser gets it."""
+    header, tensors = unpack(Path(f"artifacts/{run}.bin").read_bytes())
+    axes = {t["name"]: t["axis"] for t in header["tensors"]}
+    codec = Codec(header["frames"], header["latent"], tuple(header["up"]), header.get("grid", 0))
+    codec.load_state_dict({name: torch.from_numpy(dequantize(q, s, axes[name]).copy()) for name, (q, s) in tensors.items()})
     return codec.eval()
 
 
@@ -41,9 +43,12 @@ def frames_per_second(codec: Codec, dev: str) -> float:
 
 
 if __name__ == "__main__":
-    codec = load()
+    import sys
+
+    run = sys.argv[1] if len(sys.argv) > 1 else "base"
+    codec = load(run)
     devices = ["cpu"] + (["mps"] if torch.backends.mps.is_available() else [])
-    result = {"machine": platform.machine(), "processor": platform.processor() or platform.platform()}
+    result = {"run": run, "machine": platform.machine(), "processor": platform.processor() or platform.platform()}
     result |= {f"{dev}_fps": round(frames_per_second(codec, dev)) for dev in devices}
-    Path("results/bench.json").write_text(json.dumps(result, indent=2) + "\n")
+    Path(f"results/bench_{run}.json").write_text(json.dumps(result, indent=2) + "\n")
     print(result)
